@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Smart Steel Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=IBM+Plex+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* ── RESET & TOKENS ───────────────────────────────── */
+:root{
+  --navy:#0D1B2A; --steel:#1F3A5F; --blue:#2E6DA4; --ltblue:#D6E4F0;
+  --field:#EBF5FB; --offwhite:#F4F7FB; --lgray:#E8EDF4; --mgray:#8A96A8;
+  --green:#1E7A45; --red:#C0392B; --orange:#CA6F1E; --purple:#6C3483; --approved:#1A7A4A;
+  --yellow:#FEF9E7; --white:#FFFFFF; --row-alt:#EAF4FB;
+  --f-main:'IBM Plex Sans',sans-serif; --f-mono:'IBM Plex Mono',monospace;
+  --sh:0 2px 16px rgba(13,27,42,.10); --sh-lg:0 6px 32px rgba(13,27,42,.18);
+  --r:14px; --r-sm:9px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;font-family:var(--f-main);background:#1a2a3a;}
+
+/* ── PHONE WRAPPER ────────────────────────────────── */
+.phone{
+  width:min(390px,100vw); height:min(844px,100dvh);
+  margin:auto; position:relative; display:flex; flex-direction:column;
+  background:var(--offwhite); overflow:hidden;
+  box-shadow:0 0 0 8px #0a1520, 0 0 0 10px #1a2d42, var(--sh-lg);
+  border-radius:min(44px, 6vw);
+}
+/* On small screens fill the whole viewport */
+@media(max-width:420px){
+  .phone{border-radius:0;box-shadow:none;width:100vw;height:100dvh;}
+  html,body{background:var(--offwhite);}
+}
+
+/* ── STATUS BAR ──────────────────────────────────── */
+.sbar{height:44px;background:var(--navy);display:flex;align-items:flex-end;
+      justify-content:space-between;padding:0 22px 8px;flex-shrink:0;}
+.sbar .time{font-family:var(--f-mono);font-size:13px;font-weight:700;color:#fff;}
+.sbar .icons{font-size:11px;color:rgba(255,255,255,.8);display:flex;gap:5px;}
+/* Notch pill */
+.notch{position:absolute;top:0;left:50%;transform:translateX(-50%);
+       width:110px;height:32px;background:#0a1520;border-radius:0 0 16px 16px;z-index:99;}
+
+/* ── TOP HEADER ──────────────────────────────────── */
+.topbar{
+  background:var(--navy);padding:10px 18px 13px;
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+  border-bottom:2px solid rgba(46,109,164,.35);
+}
+.tb-back{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);
+         display:flex;align-items:center;justify-content:center;
+         cursor:pointer;border:none;color:#fff;font-size:18px;transition:.15s;}
+.tb-back:active{background:rgba(255,255,255,.22);}
+.tb-back.hide{opacity:0;pointer-events:none;}
+.tb-center{flex:1;text-align:center;}
+.tb-title{font-size:15px;font-weight:700;color:#fff;letter-spacing:.2px;}
+.tb-sub{font-size:10px;color:rgba(255,255,255,.5);margin-top:1px;font-family:var(--f-mono);}
+.tb-action{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);
+           display:flex;align-items:center;justify-content:center;
+           cursor:pointer;border:none;color:#fff;font-size:15px;}
+.tb-action.hide{opacity:0;pointer-events:none;}
+
+/* ── SCREENS ─────────────────────────────────────── */
+.screen{flex:1;overflow-y:auto;overflow-x:hidden;display:none;flex-direction:column;background:var(--offwhite);}
+.screen.active{display:flex;}
+.screen::-webkit-scrollbar{width:2px;}
+.screen::-webkit-scrollbar-thumb{background:var(--lgray);border-radius:4px;}
+.body{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1;}
+
+/* ── BOTTOM NAV ──────────────────────────────────── */
+.bnav{height:68px;background:var(--navy);display:flex;align-items:center;flex-shrink:0;
+      border-top:1px solid rgba(255,255,255,.07);}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:3px;cursor:pointer;padding:6px 0;transition:.15s;}
+.ni .ico{font-size:20px;filter:grayscale(1) brightness(.45);}
+.ni .lbl{font-size:8px;font-weight:700;color:rgba(255,255,255,.3);letter-spacing:.5px;text-transform:uppercase;}
+.ni.on .ico{filter:none;}
+.ni.on .lbl{color:#5AADDD;}
+/* Center scan FAB */
+.ni-scan{width:56px;height:56px;border-radius:50%;
+         background:linear-gradient(135deg,var(--blue),var(--steel));
+         display:flex;align-items:center;justify-content:center;
+         cursor:pointer;box-shadow:0 4px 14px rgba(46,109,164,.55);
+         margin-top:-18px;border:3px solid var(--navy);transition:.15s;flex-shrink:0;}
+.ni-scan:active{transform:scale(.93);}
+.ni-scan .ico{font-size:22px;filter:none!important;}
+
+/* ── CARDS ───────────────────────────────────────── */
+.card{background:var(--white);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden;}
+.card-strip{background:var(--navy);padding:11px 16px;display:flex;align-items:center;justify-content:space-between;}
+.card-strip h3{font-size:11px;font-weight:700;color:#fff;letter-spacing:.7px;text-transform:uppercase;}
+
+/* ── STATUS BADGES ───────────────────────────────── */
+.badge{display:inline-flex;align-items:center;padding:3px 11px;border-radius:20px;
+       font-size:9.5px;font-weight:700;color:#fff;letter-spacing:.3px;white-space:nowrap;}
+.s-IN-STORAGE{background:var(--green);}   .s-INSPECTED{background:var(--orange);}
+.s-INSTALLED{background:var(--purple);}   .s-HOLD{background:var(--red);}
+.s-APPROVED{background:var(--approved);}  .s-RECEIVED{background:var(--blue);}
+.s-MOVED{background:#1A6B9A;}             .s-HANDOVER{background:var(--purple);}
+.s-CONDITION{background:var(--mgray);}
+
+/* ── BUTTONS ─────────────────────────────────────── */
+.btn{width:100%;padding:13px;border:none;border-radius:var(--r-sm);
+     font-family:var(--f-main);font-size:13px;font-weight:700;
+     cursor:pointer;transition:.13s;letter-spacing:.2px;}
+.btn:active{transform:scale(.97);}
+.btn-navy{background:var(--navy);color:#fff;}
+.btn-green{background:var(--green);color:#fff;}
+.btn-blue{background:var(--blue);color:#fff;}
+.btn-steel{background:var(--steel);color:#fff;}
+.btn-outline{background:transparent;border:2px solid var(--navy);color:var(--navy);}
+.btn-red{background:var(--red);color:#fff;}
+.btn-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.btn-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.btn-sm{padding:10px 12px;font-size:11px;}
+
+/* ── FORM ────────────────────────────────────────── */
+.fg{display:flex;flex-direction:column;gap:5px;}
+.fg label{font-size:9.5px;font-weight:700;color:var(--mgray);text-transform:uppercase;letter-spacing:.6px;}
+.fg input,.fg select,.fg textarea{
+  padding:11px 13px;border:1.5px solid var(--lgray);border-radius:var(--r-sm);
+  font-family:var(--f-main);font-size:13px;color:var(--navy);
+  background:var(--white);outline:none;transition:border-color .18s;
+}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(46,109,164,.11);}
+.fg textarea{resize:none;min-height:76px;}
+.f-ro{background:var(--lgray)!important;color:var(--mgray)!important;}
+
+/* ── FIELD ROWS (card entry) ─────────────────────── */
+.frow{display:grid;grid-template-columns:30px 130px 1fr;align-items:center;
+      min-height:42px;border-bottom:1px solid var(--lgray);}
+.frow:last-child{border-bottom:none;}
+.fbullet{width:26px;height:26px;border-radius:50%;background:var(--blue);
+         color:#fff;display:flex;align-items:center;justify-content:center;
+         font-size:10px;font-weight:700;flex-shrink:0;}
+.fbullet.blank{background:var(--lgray);color:var(--mgray);}
+.flabel{padding:0 8px;font-size:9.5px;font-weight:700;color:var(--navy);
+        text-transform:uppercase;letter-spacing:.3px;}
+.finput{padding:4px 6px;}
+.finput input,.finput select{
+  width:100%;border:1.5px solid var(--blue);border-radius:5px;
+  padding:6px 10px;font-size:11px;font-family:var(--f-main);
+  background:var(--field);color:var(--navy);outline:none;
+}
+.finput input:focus,.finput select:focus{border-color:var(--navy);}
+
+/* ── DATA GRID ───────────────────────────────────── */
+.dgrid{display:grid;grid-template-columns:1fr 1fr;}
+.dcell{padding:11px 14px;border-bottom:1px solid var(--lgray);}
+.dcell:nth-child(odd){border-right:1px solid var(--lgray);}
+.dcell .dl{font-size:8.5px;color:var(--mgray);font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;}
+.dcell .dv{font-size:12px;font-weight:700;color:var(--navy);}
+.dv.r{color:var(--red);} .dv.g{color:var(--green);}
+
+/* ── RADIO GROUP ─────────────────────────────────── */
+.ropt{display:flex;align-items:center;gap:12px;padding:11px 13px;
+      border-radius:var(--r-sm);cursor:pointer;transition:.13s;border:1.5px solid transparent;}
+.ropt.sel-g{background:#F0FFF6;border-color:var(--green);}
+.ropt.sel-m{background:#FFF8F0;border-color:var(--orange);}
+.ropt.sel-r{background:#FFF0F0;border-color:var(--red);}
+.rdot{width:20px;height:20px;border-radius:50%;border:2px solid var(--lgray);
+      display:flex;align-items:center;justify-content:center;transition:.15s;flex-shrink:0;}
+.rdot::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff;opacity:0;}
+.rdot.cg{background:var(--green);border-color:var(--green);}
+.rdot.cm{background:var(--orange);border-color:var(--orange);}
+.rdot.cr{background:var(--red);border-color:var(--red);}
+.rdot.cg::after,.rdot.cm::after,.rdot.cr::after{opacity:1;}
+.rlbl{font-size:13px;font-weight:600;color:var(--navy);}
+
+/* ── TIMELINE ────────────────────────────────────── */
+.tl{display:flex;flex-direction:column;}
+.tle{display:flex;gap:13px;padding-bottom:16px;}
+.tle:last-child{padding-bottom:0;}
+.tll{display:flex;flex-direction:column;align-items:center;width:18px;flex-shrink:0;}
+.tldot{width:13px;height:13px;border-radius:50%;margin-top:3px;flex-shrink:0;}
+.tlline{flex:1;width:2px;background:var(--lgray);margin-top:3px;}
+.tle:last-child .tlline{display:none;}
+.tlc{flex:1;background:var(--white);border-radius:var(--r-sm);padding:11px 13px;box-shadow:0 2px 8px rgba(0,0,0,.07);}
+.tldate{font-size:10px;font-weight:700;color:var(--navy);display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
+.tldesc{font-size:11px;color:#4A5568;line-height:1.5;}
+.tlby{font-size:9.5px;color:var(--mgray);margin-top:3px;}
+
+/* ── KPI GRID ────────────────────────────────────── */
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+.kcard{border-radius:var(--r-sm);padding:13px 15px;color:#fff;}
+.kcard .kn{font-size:30px;font-weight:800;line-height:1;font-family:var(--f-mono);}
+.kcard .kl{font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;opacity:.85;margin-top:4px;}
+.kwide{grid-column:span 2;}
+
+/* ── SCAN VIEWFINDER ─────────────────────────────── */
+.vf{border-radius:var(--r);overflow:hidden;position:relative;background:#000;aspect-ratio:1;}
+.vf-inner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+.vf-frame{width:200px;height:200px;position:relative;}
+.vc{position:absolute;width:22px;height:22px;border-color:var(--blue);border-style:solid;}
+.vc.tl{top:0;left:0;border-width:3px 0 0 3px;border-radius:4px 0 0 0;}
+.vc.tr{top:0;right:0;border-width:3px 3px 0 0;border-radius:0 4px 0 0;}
+.vc.bl{bottom:0;left:0;border-width:0 0 3px 3px;border-radius:0 0 0 4px;}
+.vc.br{bottom:0;right:0;border-width:0 3px 3px 0;border-radius:0 0 4px 0;}
+.sline{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--blue),transparent);animation:scan 2s ease-in-out infinite;}
+@keyframes scan{0%{top:0;opacity:1;}50%{opacity:.7;}100%{top:100%;opacity:1;}}
+@keyframes popIn{0%{transform:scale(0);}100%{transform:scale(1);}}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.14);}}
+@keyframes ripple{0%{transform:scale(1);opacity:.6;}100%{transform:scale(1.9);opacity:0;}}
+.ripple{position:absolute;width:200px;height:200px;border:2px solid var(--blue);border-radius:8px;animation:ripple .7s ease-out forwards;}
+
+/* ── INVENTORY ITEM ──────────────────────────────── */
+.ii{background:var(--white);border-radius:var(--r-sm);padding:12px 13px;
+    display:flex;align-items:center;gap:11px;box-shadow:0 2px 8px rgba(0,0,0,.06);
+    cursor:pointer;transition:.13s;}
+.ii:active{transform:scale(.98);}
+.iibar{width:4px;height:44px;border-radius:2px;flex-shrink:0;}
+.iileft{flex:1;}
+.iiid{font-size:13px;font-weight:700;color:var(--navy);font-family:var(--f-mono);}
+.iimeta{font-size:10px;color:var(--mgray);margin-top:2px;}
+.iiright{display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+
+/* ── HANDOVER ────────────────────────────────────── */
+.hoflow{display:flex;align-items:center;gap:9px;}
+.hobox{flex:1;background:var(--lgray);border-radius:var(--r-sm);padding:10px 12px;}
+.hobox label{font-size:9px;color:var(--mgray);font-weight:700;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;}
+.hobox input{background:transparent;border:none;font-family:var(--f-main);font-size:13px;font-weight:600;color:var(--navy);outline:none;width:100%;}
+.hoarrow{width:30px;height:30px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;flex-shrink:0;}
+
+/* ── CHECKBOX ────────────────────────────────────── */
+.cbrow{display:flex;align-items:flex-start;gap:11px;padding:11px 0;}
+.cbbox{width:22px;height:22px;border-radius:5px;border:2px solid var(--lgray);
+       background:var(--white);display:flex;align-items:center;justify-content:center;
+       cursor:pointer;transition:.15s;flex-shrink:0;margin-top:1px;}
+.cbbox.on{background:var(--navy);border-color:var(--navy);}
+.cbbox.on::after{content:'✓';color:#fff;font-size:12px;font-weight:700;}
+.cblabel{font-size:11px;color:var(--navy);line-height:1.55;}
+
+/* ── QR OUTPUT ───────────────────────────────────── */
+.qrsect{margin:0;border:1.5px solid var(--blue);border-radius:var(--r-sm);overflow:hidden;}
+.qrtitle{background:var(--ltblue);color:var(--steel);text-align:center;
+         padding:7px;font-size:9.5px;font-weight:700;letter-spacing:.5px;}
+.qrout{display:flex;align-items:center;justify-content:center;gap:20px;padding:18px;flex-wrap:wrap;}
+.qrph{width:160px;height:160px;border:2px dashed var(--mgray);border-radius:var(--r-sm);
+      display:flex;align-items:center;justify-content:center;color:var(--mgray);
+      font-size:10px;text-align:center;background:var(--lgray);line-height:1.7;flex-shrink:0;}
+.qrinfo{flex:1;min-width:160px;}
+.qrchip{background:var(--field);border:1px solid var(--blue);border-radius:5px;
+        padding:6px 9px;font-size:8.5px;font-family:var(--f-mono);color:var(--navy);
+        word-break:break-all;line-height:1.7;margin-bottom:7px;}
+.qrmid{font-size:14px;font-weight:900;color:var(--navy);margin-bottom:4px;font-family:var(--f-mono);}
+
+/* ── PRINT LABEL ─────────────────────────────────── */
+.pl-wrap{border:2px solid var(--navy);border-radius:var(--r-sm);background:#fff;overflow:hidden;box-shadow:var(--sh);}
+.pl-top{background:var(--navy);color:#fff;text-align:center;padding:6px 10px;font-size:8.5px;font-weight:700;letter-spacing:1px;}
+.pl-body{display:flex;gap:10px;padding:10px;}
+.pl-fields{flex:1;font-size:8px;line-height:2;color:var(--navy);}
+.pl-footer{border-top:1.5px solid var(--lgray);text-align:center;padding:5px;}
+
+/* ── REGISTRY TABLE (scrollable) ─────────────────── */
+.rtable{overflow-x:auto;font-size:10px;}
+.rtable table{width:100%;border-collapse:collapse;min-width:700px;}
+.rtable thead tr{background:var(--steel);color:#fff;}
+.rtable th{padding:9px 7px;text-align:center;font-size:8.5px;font-weight:700;
+           letter-spacing:.3px;white-space:nowrap;border:1px solid rgba(255,255,255,.08);}
+.rtable td{padding:8px 7px;text-align:center;vertical-align:middle;
+           border:1px solid var(--lgray);white-space:nowrap;}
+.rtable tr:nth-child(even){background:var(--row-alt);}
+.rtable tr:hover{background:#E0EEF8;}
+.mid{font-weight:700;color:var(--navy);}
+.empty{text-align:center;padding:30px;color:var(--mgray);font-size:12px;font-style:italic;}
+
+/* ── PROGRESS ────────────────────────────────────── */
+.progwrap{background:var(--lgray);border-radius:10px;height:9px;overflow:hidden;}
+.progfill{height:100%;border-radius:10px;background:var(--navy);transition:width .5s ease;}
+
+/* ── SEARCH ──────────────────────────────────────── */
+.sbar2{display:flex;align-items:center;gap:9px;background:var(--white);
+       border-radius:var(--r-sm);padding:9px 13px;box-shadow:0 2px 8px rgba(0,0,0,.06);}
+.sbar2 input{flex:1;border:none;outline:none;font-family:var(--f-main);font-size:12px;color:var(--navy);}
+
+/* ── CHIPS ───────────────────────────────────────── */
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:none;}
+.chips::-webkit-scrollbar{display:none;}
+.chip{padding:5px 13px;border-radius:20px;font-size:9.5px;font-weight:700;
+      white-space:nowrap;cursor:pointer;transition:.15s;border:2px solid transparent;}
+.chip-on{color:#fff!important;opacity:1!important;}
+.chip-off{background:var(--lgray)!important;color:var(--mgray)!important;opacity:1!important;}
+
+/* ── DIVIDER ─────────────────────────────────────── */
+.or{display:flex;align-items:center;gap:10px;}
+.or::before,.or::after{content:'';flex:1;height:1px;background:var(--lgray);}
+.or span{font-size:10px;color:var(--mgray);font-weight:600;}
+
+/* ── DAMAGE BANNER ───────────────────────────────── */
+.dmgbanner{background:var(--red);color:#fff;padding:9px 14px;border-radius:var(--r-sm);
+           font-size:10.5px;font-weight:700;display:none;align-items:center;gap:8px;}
+.dmgbanner.show{display:flex;}
+
+/* ── PHOTO AREA ──────────────────────────────────── */
+.photoarea{border:2px dashed var(--lgray);border-radius:var(--r-sm);
+           padding:18px;text-align:center;cursor:pointer;transition:.15s;}
+.photoarea:hover{border-color:var(--blue);background:var(--field);}
+.pthumbs{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;}
+.pthumb{width:50px;height:50px;border-radius:7px;background:linear-gradient(135deg,var(--lgray),var(--ltblue));
+        display:flex;align-items:center;justify-content:center;font-size:18px;}
+
+/* ── SUCCESS OVERLAY ─────────────────────────────── */
+.sovl{position:absolute;inset:0;background:var(--white);display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:14px;z-index:200;
+      opacity:0;pointer-events:none;transition:opacity .25s;}
+.sovl.show{opacity:1;pointer-events:all;}
+.scheck{width:96px;height:96px;border-radius:50%;background:var(--green);
+        display:flex;align-items:center;justify-content:center;font-size:42px;
+        animation:popIn .38s cubic-bezier(.68,-.55,.27,1.55);}
+.stitle{font-size:21px;font-weight:800;color:var(--navy);}
+.ssub{font-size:12px;color:var(--mgray);text-align:center;padding:0 36px;line-height:1.5;}
+
+/* ── TOAST ───────────────────────────────────────── */
+#toast{position:absolute;bottom:78px;left:14px;right:14px;background:var(--navy);
+       color:#fff;padding:11px 15px;border-radius:10px;font-size:11.5px;font-weight:600;
+       text-align:center;transform:translateY(16px);opacity:0;transition:.28s;
+       z-index:300;pointer-events:none;}
+#toast.show{transform:translateY(0);opacity:1;}
+#toast.ok{background:var(--green);}
+#toast.err{background:var(--red);}
+
+/* ── RECENT SCAN CARDS ───────────────────────────── */
+.rsc{background:var(--white);border-radius:var(--r-sm);padding:11px 13px;
+     display:flex;align-items:center;justify-content:space-between;
+     box-shadow:0 2px 8px rgba(0,0,0,.06);cursor:pointer;border-left:4px solid transparent;transition:.15s;}
+.rsc:active{transform:scale(.98);}
+.rsc .rid{font-size:12px;font-weight:700;color:var(--navy);}
+.rsc .rmeta{font-size:9.5px;color:var(--mgray);margin-top:2px;font-family:var(--f-mono);}
+
+/* ── PASSPORT CARD ───────────────────────────────── */
+.pcard{background:var(--white);border-radius:var(--r);box-shadow:var(--sh);border-left:5px solid var(--navy);}
+.ptop{padding:15px 17px 13px;}
+.pid{font-size:21px;font-weight:800;color:var(--navy);font-family:var(--f-mono);letter-spacing:-.5px;}
+.pdiv{height:1px;background:var(--lgray);margin:11px 0;}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+<div class="notch"></div>
+
+<!-- Status bar -->
+<div class="sbar">
+  <span class="time" id="clock">9:41</span>
+  <div class="icons"><span>●●●</span><span>WiFi</span><span>🔋</span></div>
+</div>
+
+<!-- Top header -->
+<div class="topbar">
+  <button class="tb-back hide" id="tb-back" onclick="goBack()">←</button>
+  <div class="tb-center">
+    <div class="tb-title" id="tb-title">Smart Steel Tracker</div>
+    <div class="tb-sub"  id="tb-sub">Project Overview</div>
+  </div>
+  <button class="tb-action hide" id="tb-action" onclick="tbAction()">⋯</button>
+</div>
+
+<!-- ════════════════ SCREEN: DASHBOARD ════════════════ -->
+<div class="screen active" id="sc-dashboard">
+<div class="body">
+
+  <div>
+    <div style="font-size:10px;font-weight:700;color:var(--mgray);letter-spacing:.6px;text-transform:uppercase;margin-bottom:9px">Live Status Counters</div>
+    <div class="kgrid">
+      <div class="kcard kwide" style="background:var(--steel)">
+        <div class="kn" id="k-total">0</div><div class="kl">Total Members</div>
+      </div>
+      <div class="kcard" style="background:var(--green)">
+        <div class="kn" id="k-stor">0</div><div class="kl">In Storage</div>
+      </div>
+      <div class="kcard" style="background:var(--orange)">
+        <div class="kn" id="k-insp">0</div><div class="kl">Inspected</div>
+      </div>
+      <div class="kcard" style="background:var(--purple)">
+        <div class="kn" id="k-inst">0</div><div class="kl">Installed</div>
+      </div>
+      <div class="kcard" style="background:var(--red)">
+        <div class="kn" id="k-hold">0</div><div class="kl">On Hold</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="padding:13px 15px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+        <div style="font-size:12px;font-weight:700;color:var(--navy)">Installation Progress</div>
+        <div id="k-pct" style="font-size:12px;font-weight:700;color:var(--navy);font-family:var(--f-mono)">0%</div>
+      </div>
+      <div class="progwrap"><div class="progfill" id="k-prog" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+      <div style="font-size:10px;font-weight:700;color:var(--mgray);letter-spacing:.6px;text-transform:uppercase">Recent Activity</div>
+      <div style="font-size:11px;font-weight:700;color:var(--blue);cursor:pointer" onclick="go('inventory')">View All →</div>
+    </div>
+    <div id="recent" style="display:flex;flex-direction:column;gap:7px">
+      <div style="text-align:center;padding:20px;color:var(--mgray);font-size:12px">Scan a QR code or add a member to begin</div>
+    </div>
+  </div>
+
+</div></div>
+
+<!-- ════════════════ SCREEN: SCAN QR ════════════════ -->
+<div class="screen" id="sc-scan">
+<div class="body">
+
+  <div class="vf" id="vf">
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.65) 0%,transparent 28%,transparent 72%,rgba(0,0,0,.65) 100%)"></div>
+    <div class="vf-inner">
+      <div class="vf-frame" id="vff">
+        <div class="vc tl"></div><div class="vc tr"></div>
+        <div class="vc bl"></div><div class="vc br"></div>
+        <div class="sline"></div>
+      </div>
+    </div>
+    <div style="position:absolute;bottom:12px;left:0;right:0;text-align:center">
+      <span style="color:rgba(255,255,255,.65);font-size:10.5px;font-family:var(--f-mono)">Align QR code within the frame</span>
+    </div>
+  </div>
+
+  <div class="or"><span>OR ENTER MEMBER ID</span></div>
+  <div style="display:flex;gap:8px">
+    <input id="man-id" type="text" placeholder="e.g. MB-2405-0001"
+      style="flex:1;padding:11px 13px;border:1.5px solid var(--lgray);border-radius:var(--r-sm);
+             font-family:var(--f-main);font-size:12px;outline:none;"
+      onkeydown="if(event.key==='Enter')manualSearch()">
+    <button onclick="manualSearch()" class="btn btn-navy" style="width:auto;padding:11px 15px;font-size:12px">SEARCH</button>
+  </div>
+
+  <div style="font-size:10px;font-weight:700;color:var(--mgray);letter-spacing:.5px;text-transform:uppercase">Tap to simulate scan from HTML system</div>
+  <div id="demo-scans" style="display:flex;flex-direction:column;gap:8px"></div>
+
+</div></div>
+
+<!-- ════════════════ SCREEN: ADD MEMBER (QR Card) ════════════════ -->
+<div class="screen" id="sc-add">
+<div class="body">
+
+  <div class="card">
+    <div class="card-strip"><h3>QR Label Design (Waterproof)</h3></div>
+    <!-- Header -->
+    <div style="display:flex;align-items:center;padding:11px 15px;border-bottom:3px solid var(--blue);gap:12px">
+      <div style="border:1.5px dashed var(--mgray);border-radius:5px;width:70px;height:52px;
+                  display:flex;align-items:center;justify-content:center;
+                  font-size:8px;color:var(--steel);font-weight:700;font-style:italic;
+                  background:var(--lgray);flex-shrink:0;text-align:center">PROJECT<br>LOGO</div>
+      <div style="flex:1;text-align:center">
+        <div style="font-size:16px;font-weight:900;color:var(--navy)">MATERIAL PASSPORT</div>
+        <div style="font-size:11px;font-weight:600;color:var(--steel);margin-top:2px">STEEL MEMBER</div>
+      </div>
+    </div>
+    <!-- Fields -->
+    <div style="padding:8px 14px">
+      <div class="frow"><div class="fbullet">①</div><div class="flabel">Member ID</div><div class="finput"><input type="text" id="f-id" placeholder="MB-2405-0001"></div></div>
+      <div class="frow"><div class="fbullet">②</div><div class="flabel">Dwg Ref</div><div class="finput"><input type="text" id="f-dwg" placeholder="ST-24-105"></div></div>
+      <div class="frow"><div class="fbullet">③</div><div class="flabel">Grade / Size</div><div class="finput"><input type="text" id="f-grade" placeholder="S355JR / HEB300"></div></div>
+      <div class="frow"><div class="fbullet blank">—</div><div class="flabel">Weight (kg)</div><div class="finput"><input type="number" id="f-wt" placeholder="598"></div></div>
+      <div class="frow"><div class="fbullet">④</div><div class="flabel">Coating</div><div class="finput"><input type="text" id="f-coat" placeholder="Epoxy Primer 75μm"></div></div>
+      <div class="frow"><div class="fbullet">⑤</div><div class="flabel">Zone</div><div class="finput"><input type="text" id="f-zone" placeholder="e.g. A1-BAY-07"></div></div>
+      <div class="frow"><div class="fbullet">⑥</div><div class="flabel">Insp. Date</div><div class="finput"><input type="date" id="f-date"></div></div>
+      <div class="frow"><div class="fbullet blank">—</div><div class="flabel">Inspector</div><div class="finput"><input type="text" id="f-insp" placeholder="Inspector name"></div></div>
+      <div class="frow"><div class="fbullet">⑦</div><div class="flabel">Damage</div>
+        <div class="finput"><select id="f-dmg"><option value="NO">NO</option><option value="YES">YES</option></select></div></div>
+      <div class="frow"><div class="fbullet">⑧</div><div class="flabel">Status</div>
+        <div class="finput"><select id="f-stat">
+          <option value="IN STORAGE">IN STORAGE</option><option value="INSPECTED">INSPECTED</option>
+          <option value="INSTALLED">INSTALLED</option><option value="HOLD">HOLD</option>
+          <option value="APPROVED">APPROVED</option>
+        </select></div></div>
+    </div>
+    <!-- Footer text -->
+    <div style="border-top:2px solid var(--mgray);text-align:center;">
+      <div style="padding:7px;font-size:10px;font-weight:700;color:var(--navy)">SCAN TO VIEW / UPDATE PASSPORT</div>
+      <div style="padding:6px;font-size:10px;font-weight:700;color:var(--red);background:var(--yellow)">DO NOT REMOVE LABEL</div>
+    </div>
+  </div>
+
+  <!-- Action buttons -->
+  <div class="btn-3">
+    <button class="btn btn-green btn-sm" onclick="generateQR()">▶ GEN QR</button>
+    <button class="btn btn-blue btn-sm"  onclick="addToRegistry()">📋 ADD</button>
+    <button class="btn btn-sm" style="background:var(--mgray);color:#fff" onclick="clearForm()">🗑 CLEAR</button>
+  </div>
+
+  <!-- QR output -->
+  <div class="qrsect">
+    <div class="qrtitle">━━━  GENERATED QR CODE  ━━━</div>
+    <div class="qrout">
+      <div id="qr-ph" class="qrph">Fill fields above<br>then tap<br><b>▶ GEN QR</b></div>
+      <div id="qr-box" style="display:none;flex-shrink:0"></div>
+      <div id="qr-info" style="display:none" class="qrinfo">
+        <div class="qrmid" id="qr-mid">—</div>
+        <div id="qr-badge" style="margin-bottom:6px"></div>
+        <div class="qrchip" id="qr-str">—</div>
+        <div style="font-size:8.5px;color:#888">✓ Compatible with QR scanner &amp; app</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print card -->
+  <div class="card">
+    <div class="card-strip" style="background:var(--steel)"><h3>🖨 Print QR — Attest to Package</h3></div>
+    <div style="padding:14px 15px;display:flex;gap:14px;flex-wrap:wrap">
+      <!-- Label preview -->
+      <div class="pl-wrap" style="width:200px;flex-shrink:0">
+        <div class="pl-top">MATERIAL PASSPORT · STEEL MEMBER</div>
+        <div class="pl-body">
+          <div id="pl-qr" style="width:80px;height:80px;border:1.5px dashed var(--mgray);border-radius:4px;
+               display:flex;align-items:center;justify-content:center;background:var(--lgray);
+               font-size:8px;color:#aaa;text-align:center;flex-shrink:0;">QR<br>HERE</div>
+          <div class="pl-fields">
+            <div><b>① ID:</b> <span id="pl-id">—</span></div>
+            <div><b>② DWG:</b> <span id="pl-dwg">—</span></div>
+            <div><b>③ Grade:</b> <span id="pl-grade">—</span></div>
+            <div><b>&nbsp;&nbsp;Wt:</b> <span id="pl-wt">—</span> kg</div>
+            <div><b>④ Coat:</b> <span id="pl-coat" style="font-size:7px">—</span></div>
+            <div><b>⑤ Zone:</b> <span id="pl-zone">—</span></div>
+            <div><b>⑧ Stat:</b> <span id="pl-stat" style="font-weight:700">—</span></div>
+          </div>
+        </div>
+        <div id="pl-dmg-bar" style="display:none;background:var(--red);color:#fff;text-align:center;padding:3px;font-size:7.5px;font-weight:700">⚠ DAMAGE NOTED</div>
+        <div class="pl-footer">
+          <div style="font-size:7px;font-weight:700;color:var(--navy)">SCAN TO VIEW / UPDATE PASSPORT</div>
+          <div style="font-size:7px;font-weight:700;color:var(--red);background:var(--yellow);margin-top:1px;padding:1px">DO NOT REMOVE LABEL</div>
+        </div>
+      </div>
+      <!-- Print options -->
+      <div style="flex:1;min-width:120px;display:flex;flex-direction:column;gap:9px">
+        <div class="fg">
+          <label>Label Size</label>
+          <select id="pl-size" style="padding:8px 10px;border:1.5px solid var(--blue);border-radius:var(--r-sm);font-size:10px;background:var(--field);outline:none">
+            <option value="small">Small 80×80mm</option>
+            <option value="medium" selected>Medium 100×100mm</option>
+            <option value="large">Large 150×100mm</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Copies</label>
+          <input id="pl-copies" type="number" value="1" min="1" max="20"
+            style="padding:8px 10px;border:1.5px solid var(--blue);border-radius:var(--r-sm);font-size:10px;background:var(--field);outline:none;width:70px">
+        </div>
+        <div class="fg">
+          <label>Package Group</label>
+          <input id="pl-pkg" type="text" placeholder="PKG-A"
+            style="padding:8px 10px;border:1.5px solid var(--blue);border-radius:var(--r-sm);font-size:10px;background:var(--field);outline:none">
+        </div>
+      </div>
+    </div>
+    <div class="btn-2" style="padding:0 14px 14px">
+      <button class="btn btn-steel btn-sm" onclick="previewLabel()">👁 PREVIEW</button>
+      <button class="btn btn-green btn-sm" onclick="printLabel()">🖨 PRINT & ATTEST</button>
+    </div>
+  </div>
+
+</div></div>
+
+<!-- ════════════════ SCREEN: VIEW PASSPORT ════════════════ -->
+<div class="screen" id="sc-passport">
+<div class="body">
+
+  <div class="pcard" id="pp-card">
+    <div class="ptop">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+        <div class="pid" id="pp-id">—</div>
+        <div id="pp-badge"></div>
+      </div>
+      <div class="pdiv"></div>
+      <div class="dgrid" id="pp-grid"></div>
+    </div>
+  </div>
+
+  <button class="btn btn-navy" onclick="toast('Full details loaded ✓','ok')">VIEW DETAILS →</button>
+
+  <div class="btn-2">
+    <button class="btn btn-outline btn-sm" onclick="go('log-cond')">🔍 LOG CONDITION</button>
+    <button class="btn btn-outline btn-sm" onclick="go('upd-loc')">📍 UPDATE LOCATION</button>
+  </div>
+  <div class="btn-2">
+    <button class="btn btn-outline btn-sm" onclick="go('handover')">🔄 HANDOVER</button>
+    <button class="btn btn-outline btn-sm" onclick="go('history')">📜 VIEW HISTORY</button>
+  </div>
+
+</div></div>
+
+<!-- ════════════════ SCREEN: LOG CONDITION ════════════════ -->
+<div class="screen" id="sc-log-cond">
+<div class="body">
+
+  <div class="card">
+    <div class="card-strip"><h3>Overall Condition</h3></div>
+    <div style="padding:10px 13px;display:flex;flex-direction:column;gap:4px">
+      <div class="ropt sel-g" id="ro-good" onclick="selCond('Good',this)">
+        <div class="rdot cg" id="dot-good"></div><div class="rlbl">Good</div>
+      </div>
+      <div class="ropt" id="ro-minor" onclick="selCond('Minor Damage',this)">
+        <div class="rdot" id="dot-minor"></div><div class="rlbl">Minor Damage</div>
+      </div>
+      <div class="ropt" id="ro-major" onclick="selCond('Major Damage',this)">
+        <div class="rdot" id="dot-major"></div><div class="rlbl">Major Damage</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-strip"><h3>Notes / Photos</h3></div>
+    <div style="padding:12px 13px;display:flex;flex-direction:column;gap:11px">
+      <textarea id="lc-notes" placeholder="Add remarks..."></textarea>
+      <div class="photoarea" onclick="addPhoto()">
+        <div style="font-size:26px">📷</div>
+        <div style="font-size:11px;color:var(--mgray);font-weight:600;margin-top:4px">Tap to add photos</div>
+      </div>
+      <div class="pthumbs" id="pthumbs"></div>
+      <div class="fg"><label>Logged By</label><input class="f-ro" readonly id="lc-by"></div>
+      <div class="fg"><label>Date &amp; Time</label><input class="f-ro" readonly id="lc-dt"></div>
+    </div>
+  </div>
+
+  <div class="dmgbanner" id="dmg-warn">⚠ Status will be set to HOLD — major damage reported</div>
+  <button class="btn btn-green" onclick="saveCond()">SAVE</button>
+
+</div></div>
+
+<!-- ════════════════ SCREEN: UPDATE LOCATION ════════════════ -->
+<div class="screen" id="sc-upd-loc">
+<div class="body">
+
+  <div class="card">
+    <div style="padding:18px;text-align:center">
+      <div style="font-size:9.5px;font-weight:700;color:var(--mgray);letter-spacing:.8px;text-transform:uppercase;margin-bottom:5px">Current Zone</div>
+      <div id="ul-cur" style="font-size:26px;font-weight:800;color:var(--navy);font-family:var(--f-mono)">—</div>
+    </div>
+  </div>
+
+  <div style="text-align:center">
+    <span style="font-size:22px;color:var(--blue);display:inline-block;animation:pulse 1.5s ease-in-out infinite">↓</span>
+  </div>
+
+  <div class="card">
+    <div style="padding:14px;display:flex;flex-direction:column;gap:11px">
+      <div style="font-size:9.5px;font-weight:700;color:var(--mgray);letter-spacing:.8px;text-transform:uppercase">New Location</div>
+      <select id="ul-new" style="padding:12px 13px;border:1.5px solid var(--blue);border-radius:var(--r-sm);font-family:var(--f-mono);font-size:14px;font-weight:700;color:var(--navy);background:var(--lgray);outline:none;">
+        <option value="">— Select Zone —</option>
+        <option>A1-BAY-01</option><option>A1-BAY-02</option><option>A1-BAY-03</option>
+        <option>A1-BAY-04</option><option>A1-BAY-05</option><option>A1-BAY-06</option>
+        <option>A1-BAY-07</option><option>A1-BAY-08</option><option>A1-BAY-09</option>
+        <option>A2-BAY-01</option><option>A2-BAY-02</option><option>A2-BAY-03</option>
+        <option>A2-BAY-04</option><option>A2-BAY-05</option><option>A2-BAY-06</option>
+      </select>
+      <div class="fg"><label>Reason for Movement</label><input id="ul-reason" type="text" placeholder="Enter reason..."></div>
+      <div class="fg"><label>Moved By</label><input class="f-ro" readonly id="ul-by"></div>
+      <div class="fg"><label>Date</label><input class="f-ro" readonly id="ul-date"></div>
+    </div>
+  </div>
+
+  <button class="btn btn-navy" onclick="saveLoc()">UPDATE</button>
+
+</div></div>
+
+<!-- ════════════════ SCREEN: HANDOVER ════════════════ -->
+<div class="screen" id="sc-handover">
+<div class="body">
+
+  <div class="card">
+    <div class="card-strip"><h3>Transfer of Responsibility</h3></div>
+    <div style="padding:13px 15px;display:flex;flex-direction:column;gap:13px">
+      <div class="hoflow">
+        <div class="hobox"><label>From</label><input id="ho-from" placeholder="Current responsible"></div>
+        <div class="hoarrow">→</div>
+        <div class="hobox"><label>To</label><input id="ho-to" placeholder="Receiving party"></div>
+      </div>
+      <div class="fg"><label>Date</label><input class="f-ro" readonly id="ho-date"></div>
+      <div class="fg"><label>Notes</label><textarea id="ho-notes" placeholder="Handover notes..."></textarea></div>
+      <div style="height:1px;background:var(--lgray)"></div>
+      <div class="cbrow" onclick="toggleCb()">
+        <div class="cbbox" id="ho-cb"></div>
+        <div class="cblabel">I confirm this handover and accept responsibility for this member</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn btn-navy" id="ho-btn" onclick="saveHandover()" disabled style="opacity:.35;cursor:not-allowed">CONFIRM</button>
+
+</div></div>
+
+<!-- ════════════════ SCREEN: HISTORY ════════════════ -->
+<div class="screen" id="sc-history">
+<div class="body">
+  <div class="chips" id="hist-chips">
+    <div class="chip chip-on" style="background:var(--navy);color:#fff" onclick="filterHist('ALL',this)">All</div>
+    <div class="chip chip-off" onclick="filterHist('RECEIVED',this)">Received</div>
+    <div class="chip chip-off" onclick="filterHist('INSPECTED',this)">Inspected</div>
+    <div class="chip chip-off" onclick="filterHist('MOVED',this)">Moved</div>
+    <div class="chip chip-off" onclick="filterHist('HANDOVER',this)">Handover</div>
+    <div class="chip chip-off" onclick="filterHist('INSTALLED',this)">Installed</div>
+  </div>
+  <div class="tl" id="tl-list"></div>
+</div></div>
+
+<!-- ════════════════ SCREEN: REGISTRY ════════════════ -->
+<div class="screen" id="sc-registry">
+<div class="body">
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <div style="font-size:11px;font-weight:700;color:var(--mgray);letter-spacing:.5px;text-transform:uppercase">Member Registry</div>
+    <button class="btn btn-blue btn-sm" style="width:auto;padding:7px 14px;font-size:10px" onclick="exportCSV()">⬇ Export CSV</button>
+  </div>
+  <!-- KPIs row -->
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px">
+    <div style="background:var(--steel);border-radius:7px;padding:10px 6px;text-align:center;color:#fff">
+      <div style="font-size:20px;font-weight:800;font-family:var(--f-mono)" id="r-tot">0</div>
+      <div style="font-size:7.5px;font-weight:700;opacity:.8">TOTAL</div>
+    </div>
+    <div style="background:var(--green);border-radius:7px;padding:10px 6px;text-align:center;color:#fff">
+      <div style="font-size:20px;font-weight:800;font-family:var(--f-mono)" id="r-stor">0</div>
+      <div style="font-size:7.5px;font-weight:700;opacity:.8">STORAGE</div>
+    </div>
+    <div style="background:var(--orange);border-radius:7px;padding:10px 6px;text-align:center;color:#fff">
+      <div style="font-size:20px;font-weight:800;font-family:var(--f-mono)" id="r-insp">0</div>
+      <div style="font-size:7.5px;font-weight:700;opacity:.8">INSP.</div>
+    </div>
+    <div style="background:var(--purple);border-radius:7px;padding:10px 6px;text-align:center;color:#fff">
+      <div style="font-size:20px;font-weight:800;font-family:var(--f-mono)" id="r-inst">0</div>
+      <div style="font-size:7.5px;font-weight:700;opacity:.8">INST.</div>
+    </div>
+    <div style="background:var(--red);border-radius:7px;padding:10px 6px;text-align:center;color:#fff">
+      <div style="font-size:20px;font-weight:800;font-family:var(--f-mono)" id="r-hold">0</div>
+      <div style="font-size:7.5px;font-weight:700;opacity:.8">HOLD</div>
+    </div>
+  </div>
+  <!-- Search + filter -->
+  <div class="sbar2"><span style="color:var(--mgray)">🔍</span><input id="reg-srch" type="text" placeholder="Search by ID, zone, grade..." oninput="renderRegistry()"></div>
+  <div class="chips" id="reg-chips">
+    <div class="chip chip-on" style="background:var(--navy);color:#fff" onclick="filterReg('ALL',this)">All</div>
+    <div class="chip chip-off" onclick="filterReg('IN STORAGE',this)">Storage</div>
+    <div class="chip chip-off" onclick="filterReg('INSPECTED',this)">Inspected</div>
+    <div class="chip chip-off" onclick="filterReg('INSTALLED',this)">Installed</div>
+    <div class="chip chip-off" onclick="filterReg('HOLD',this)">Hold</div>
+  </div>
+  <div class="rtable">
+    <table><thead><tr>
+      <th>#</th><th>MEMBER ID</th><th>DWG</th><th>GRADE</th><th>SECTION</th>
+      <th>WT</th><th>ZONE</th><th>INSPECTOR</th><th>DATE</th><th>DMG</th><th>STATUS</th><th>ADDED</th>
+    </tr></thead>
+    <tbody id="reg-body"><tr><td colspan="12" class="empty">No members yet</td></tr></tbody>
+    </table>
+  </div>
+</div></div>
+
+<!-- ════════════════ SCREEN: INVENTORY ════════════════ -->
+<div class="screen" id="sc-inventory">
+<div class="body">
+  <div class="sbar2"><span style="color:var(--mgray)">🔍</span><input id="inv-srch" type="text" placeholder="Search by ID, zone, grade..." oninput="renderInv()"></div>
+  <div class="chips" id="inv-chips">
+    <div class="chip chip-on" style="background:var(--navy);color:#fff" onclick="filterInv('ALL',this)">All</div>
+    <div class="chip chip-off" onclick="filterInv('IN STORAGE',this)">Storage</div>
+    <div class="chip chip-off" onclick="filterInv('INSPECTED',this)">Inspected</div>
+    <div class="chip chip-off" onclick="filterInv('INSTALLED',this)">Installed</div>
+    <div class="chip chip-off" onclick="filterInv('HOLD',this)">Hold</div>
+  </div>
+  <div id="inv-list" style="display:flex;flex-direction:column;gap:8px">
+    <div style="text-align:center;padding:30px;color:var(--mgray);font-size:12px">No members yet — add via ➕ Add Member</div>
+  </div>
+</div></div>
+
+<!-- Success overlay -->
+<div class="sovl" id="sovl">
+  <div class="scheck">✓</div>
+  <div class="stitle" id="s-title">Done</div>
+  <div class="ssub"   id="s-sub"></div>
+</div>
+
+<!-- Bottom nav -->
+<div class="bnav">
+  <div class="ni on" id="ni-db"  onclick="go('dashboard')">
+    <div class="ico">🏠</div><div class="lbl">Dashboard</div>
+  </div>
+  <div class="ni" id="ni-sc" onclick="go('scan')">
+    <div class="ni-scan"><div class="ico">⬛</div></div>
+  </div>
+  <div class="ni" id="ni-add" onclick="go('add')">
+    <div class="ico">➕</div><div class="lbl">Add Member</div>
+  </div>
+  <div class="ni" id="ni-reg" onclick="go('registry')">
+    <div class="ico">📋</div><div class="lbl">Registry</div>
+  </div>
+  <div class="ni" id="ni-inv" onclick="go('inventory')">
+    <div class="ico">📦</div><div class="lbl">Inventory</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+</div><!-- /phone -->
+
+<script>
+// ═══════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════
+let reg = [];           // member registry array
+let hlog = [];          // history log
+let cur = null;         // currentMember
+let lastQR = null;      // last generated QR data object
+let selCond_ = 'Good';
+let hoChecked = false;
+let photoCount = 0;
+let regFilter = 'ALL';
+let invFilter_ = 'ALL';
+let histFilter_ = 'ALL';
+let stack = ['dashboard'];
+
+const SC = {
+  'IN STORAGE':'#1E7A45','INSPECTED':'#CA6F1E','INSTALLED':'#6C3483',
+  'HOLD':'#C0392B','APPROVED':'#1A7A4A','RECEIVED':'#2E6DA4',
+  'MOVED':'#1A6B9A','HANDOVER':'#6C3483','CONDITION LOG':'#8A96A8'
+};
+
+// ── Demo QR strings matching the HTML system format ──
+const DEMOS = [
+  'ID:MB-2405-0001|DWG:ST-24-105|GRADE:S355JR|WT:598kg|COAT:Epoxy Primer 75um|ZONE:A1-BAY-07|INSP:R.Kumar|DATE:20-May-2024|DMG:NO|STAT:APPROVED',
+  'ID:MB-2405-0002|DWG:ST-24-106|GRADE:S355JR|WT:245kg|COAT:Epoxy Primer 75um|ZONE:A1-BAY-07|INSP:R.Kumar|DATE:21-May-2024|DMG:NO|STAT:IN STORAGE',
+  'ID:MB-2405-0003|DWG:ST-24-107|GRADE:S355JR|WT:198kg|COAT:Epoxy Primer 75um|ZONE:A1-BAY-08|INSP:S.Patel|DATE:22-May-2024|DMG:NO|STAT:INSTALLED',
+  'ID:MB-2405-0004|DWG:ST-24-108|GRADE:S275JR|WT:312kg|COAT:Zinc Silicate|ZONE:A1-BAY-09|INSP:R.Kumar|DATE:22-May-2024|DMG:YES|STAT:HOLD',
+  'ID:MB-2405-0005|DWG:ST-24-109|GRADE:S355JR|WT:187kg|COAT:Epoxy Primer 75um|ZONE:A2-BAY-01|INSP:S.Patel|DATE:23-May-2024|DMG:NO|STAT:INSPECTED',
+];
+
+// ═══════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════
+const NAV_CFG = {
+  'dashboard':  {t:'Smart Steel Tracker',  s:'Project Overview',  back:false, act:false},
+  'scan':       {t:'Scan QR Code',          s:'Point camera at label', back:false, act:true},
+  'add':        {t:'Add Member',            s:'QR Label Card',    back:false, act:false},
+  'passport':   {t:'Material Passport',     s:'',                 back:true,  act:true},
+  'log-cond':   {t:'Condition Log',         s:'',                 back:true,  act:false},
+  'upd-loc':    {t:'Update Location',       s:'',                 back:true,  act:false},
+  'handover':   {t:'Handover',              s:'',                 back:true,  act:false},
+  'history':    {t:'Activity History',      s:'',                 back:true,  act:true},
+  'registry':   {t:'Member Registry',       s:'',                 back:false, act:true},
+  'inventory':  {t:'Inventory',             s:'',                 back:false, act:false},
+};
+
+function go(name) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('sc-'+name).classList.add('active');
+  const cfg = NAV_CFG[name]||{t:name,s:'',back:true,act:false};
+  document.getElementById('tb-title').textContent = cfg.t;
+  document.getElementById('tb-sub').textContent =
+    (name==='passport'||name==='log-cond'||name==='history') && cur ? cur.memberID : cfg.s;
+  document.getElementById('tb-back').classList.toggle('hide',!cfg.back);
+  document.getElementById('tb-action').classList.toggle('hide',!cfg.act);
+  // Nav highlights
+  ['db','sc','add','reg','inv'].forEach(k=>{
+    const el = document.getElementById('ni-'+k);
+    if(el) el.classList.remove('on');
+  });
+  const navMap = {'dashboard':'db','scan':'sc','add':'add','registry':'reg','inventory':'inv'};
+  if(navMap[name]) document.getElementById('ni-'+navMap[name])?.classList.add('on');
+  if(stack[stack.length-1]!==name) stack.push(name);
+  // Per-screen init
+  if(name==='dashboard') refreshDash();
+  if(name==='scan') buildDemoScans();
+  if(name==='log-cond') initLC();
+  if(name==='upd-loc') initUL();
+  if(name==='handover') initHO();
+  if(name==='history') renderHist();
+  if(name==='registry') renderRegistry();
+  if(name==='inventory') renderInv();
+}
+
+function goBack() {
+  stack.pop();
+  const prev = stack.pop() || 'dashboard';
+  go(prev);
+}
+
+function tbAction() {
+  const cur_screen = stack[stack.length-1];
+  if(cur_screen==='history') { toast('Exporting history...','ok'); }
+  else if(cur_screen==='passport') toast('Passport link copied ✓','ok');
+  else if(cur_screen==='scan') toast('Flash toggled','ok');
+  else if(cur_screen==='registry') exportCSV();
+}
+
+// ═══════════════════════════════════════════════════
+//  QR PARSING — exact same format as HTML system
+//  ID:x|DWG:x|GRADE:x|WT:598kg|COAT:x|ZONE:x|INSP:x|DATE:x|DMG:x|STAT:x
+// ═══════════════════════════════════════════════════
+function parseQR(raw) {
+  const m = {};
+  raw.split('|').forEach(seg => {
+    const i = seg.indexOf(':');
+    if(i<0) return;
+    m[seg.slice(0,i).trim()] = seg.slice(i+1).trim();
+  });
+  return {
+    memberID:       m['ID']    || '',
+    drawingRef:     m['DWG']   || '',
+    grade:          m['GRADE'] || '',
+    weight:         (m['WT']||'').replace(/kg$/i,''),
+    coating:        m['COAT']  || '',
+    zone:           m['ZONE']  || '',
+    inspector:      m['INSP']  || '',
+    inspectionDate: m['DATE']  || '',
+    damageFlag:     m['DMG']   || 'NO',
+    currentStatus:  m['STAT']  || 'IN STORAGE',
+    raw
+  };
+}
+
+function loadFromQR(raw) {
+  cur = parseQR(raw);
+  if(!reg.find(r=>r.memberID===cur.memberID)) {
+    reg.push({...cur});
+    hlog.push({mid:cur.memberID,type:'RECEIVED',
+      desc:'Member received at site. Stored in Zone '+cur.zone,
+      by:'System', date:cur.inspectionDate||todayStr(), ts:Date.now()-172800000});
+    if(cur.currentStatus==='INSPECTED'||cur.currentStatus==='INSTALLED'||cur.currentStatus==='APPROVED') {
+      hlog.push({mid:cur.memberID,type:'INSPECTED',
+        desc:'Inspected by '+cur.inspector,
+        by:cur.inspector, date:cur.inspectionDate||todayStr(), ts:Date.now()-86400000});
+    }
+    if(cur.currentStatus==='INSTALLED') {
+      hlog.push({mid:cur.memberID,type:'INSTALLED',
+        desc:'Member installed', by:cur.inspector, date:cur.inspectionDate||todayStr(), ts:Date.now()-43200000});
+    }
+  } else {
+    cur = {...reg.find(r=>r.memberID===cur.memberID)};
+  }
+  renderPassport();
+  go('passport');
+  toast('✓ Passport loaded — '+cur.memberID,'ok');
+}
+
+// ═══════════════════════════════════════════════════
+//  STEP 1 — SCAN
+// ═══════════════════════════════════════════════════
+function buildDemoScans() {
+  const c = document.getElementById('demo-scans');
+  c.innerHTML = '';
+  DEMOS.forEach(raw => {
+    const m = parseQR(raw);
+    const col = SC[m.currentStatus]||'#888';
+    const d = document.createElement('div');
+    d.className = 'rsc';
+    d.style.borderLeftColor = col;
+    d.innerHTML = `
+      <div>
+        <div class="rid">${m.memberID}</div>
+        <div class="rmeta">${m.zone} · ${m.grade} · ${m.weight}kg</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+        <span class="badge s-${m.currentStatus.replace(/ /g,'-')}">${m.currentStatus}</span>
+        <span style="font-size:9px;color:var(--mgray)">Tap to scan</span>
+      </div>`;
+    d.onclick = () => simScan(raw);
+    c.appendChild(d);
+  });
+}
+
+function simScan(raw) {
+  const vff = document.getElementById('vff');
+  vff.style.transition='.2s';
+  vff.style.background='rgba(30,122,69,.12)';
+  const rip = document.createElement('div'); rip.className='ripple'; vff.appendChild(rip);
+  setTimeout(()=>{ vff.style.background=''; rip.remove(); loadFromQR(raw); }, 650);
+}
+
+function manualSearch() {
+  const v = document.getElementById('man-id').value.trim();
+  if(!v){toast('Enter a Member ID','err');return;}
+  const found = DEMOS.find(r=>r.includes('ID:'+v));
+  const regFound = reg.find(r=>r.memberID===v);
+  if(regFound){ cur={...regFound}; renderPassport(); go('passport'); }
+  else if(found) simScan(found);
+  else toast('Member ID not found','err');
+}
+
+// ═══════════════════════════════════════════════════
+//  ADD MEMBER — QR Card (Step: fill form + generate QR)
+// ═══════════════════════════════════════════════════
+function generateQR() {
+  const id   = document.getElementById('f-id').value.trim();
+  const dwg  = document.getElementById('f-dwg').value.trim();
+  const grade= document.getElementById('f-grade').value.trim();
+  const wt   = document.getElementById('f-wt').value.trim();
+  const coat = document.getElementById('f-coat').value.trim();
+  const zone = document.getElementById('f-zone').value.trim();
+  const idate= document.getElementById('f-date').value;
+  const insp = document.getElementById('f-insp').value.trim();
+  const dmg  = document.getElementById('f-dmg').value;
+  const stat = document.getElementById('f-stat').value;
+  if(!id)  {toast('⚠ Member ID required','err');return;}
+  if(!zone){toast('⚠ Zone required','err');return;}
+  const dateStr = idate ? new Date(idate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '';
+  const qrStr = `ID:${id}|DWG:${dwg}|GRADE:${grade}|WT:${wt}kg|COAT:${coat}|ZONE:${zone}|INSP:${insp}|DATE:${dateStr}|DMG:${dmg}|STAT:${stat}`;
+  lastQR = {id,dwg,grade,wt,coat,zone,idate,insp,dmg,stat,qrStr};
+  const box = document.getElementById('qr-box');
+  box.innerHTML='';
+  new QRCode(box,{text:qrStr,width:150,height:150,colorDark:'#0D1B2A',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  document.getElementById('qr-ph').style.display='none';
+  box.style.display='block';
+  document.getElementById('qr-info').style.display='block';
+  document.getElementById('qr-mid').textContent=id;
+  document.getElementById('qr-str').textContent=qrStr;
+  document.getElementById('qr-badge').innerHTML=`<span class="badge s-${stat.replace(/ /g,'-')}">${stat}</span>`;
+  toast('✓ QR generated for '+id,'ok');
+}
+
+function addToRegistry() {
+  if(!lastQR){toast('⚠ Generate QR first!','err');return;}
+  const {id,dwg,grade,wt,coat,zone,idate,insp,dmg,stat,qrStr} = lastQR;
+  if(reg.find(r=>r.memberID===id)) {
+    if(!confirm('Member '+id+' already exists. Add duplicate?')) return;
+  }
+  const dateStr = idate ? new Date(idate).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'}).replace(/ /g,'-') : '';
+  const gOnly = grade.includes('/') ? grade.split('/')[0].trim() : grade;
+  const sOnly = grade.includes('/') ? grade.split('/')[1].trim() : '';
+  const entry = {
+    memberID:id, drawingRef:dwg, grade:gOnly, section:sOnly,
+    weight:wt, coating:coat, zone, inspector:insp,
+    inspectionDate:dateStr, damageFlag:dmg, currentStatus:stat,
+    dateAdded:todayStr(), qrStr, raw:qrStr
+  };
+  reg.push(entry);
+  hlog.push({mid:id,type:'RECEIVED',desc:'Member added to registry. Zone: '+zone,by:insp||'System',date:todayStr(),ts:Date.now()});
+  updateKPIs();
+  toast('✓ '+id+' added to Registry ('+reg.length+' total)','ok');
+  setTimeout(()=>go('registry'),900);
+}
+
+function clearForm() {
+  if(!confirm('Clear all fields?')) return;
+  ['f-id','f-dwg','f-grade','f-wt','f-coat','f-zone','f-insp'].forEach(i=>{ const el=document.getElementById(i); if(el) el.value=''; });
+  document.getElementById('f-date').value='';
+  document.getElementById('f-dmg').value='NO';
+  document.getElementById('f-stat').value='IN STORAGE';
+  document.getElementById('qr-box').innerHTML='';
+  document.getElementById('qr-box').style.display='none';
+  document.getElementById('qr-ph').style.display='flex';
+  document.getElementById('qr-info').style.display='none';
+  lastQR=null; toast('Form cleared ✓');
+}
+
+// ── Print Label ───────────────────────────────────
+function previewLabel() {
+  if(!lastQR){toast('⚠ Generate QR first!','err');return;}
+  const {id,dwg,grade,wt,coat,zone,insp,dmg,stat,qrStr} = lastQR;
+  document.getElementById('pl-id').textContent=id||'—';
+  document.getElementById('pl-dwg').textContent=dwg||'—';
+  document.getElementById('pl-grade').textContent=grade||'—';
+  document.getElementById('pl-wt').textContent=wt||'—';
+  document.getElementById('pl-coat').textContent=coat||'—';
+  document.getElementById('pl-zone').textContent=zone||'—';
+  const se=document.getElementById('pl-stat'); se.textContent=stat||'—'; se.style.color=SC[stat]||'#0D1B2A';
+  document.getElementById('pl-dmg-bar').style.display=(dmg==='YES')?'block':'none';
+  const pqr=document.getElementById('pl-qr'); pqr.innerHTML=''; pqr.style.border='none'; pqr.style.background='#fff';
+  new QRCode(pqr,{text:qrStr,width:76,height:76,colorDark:'#0D1B2A',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  toast('✓ Label preview ready — tap Print','ok');
+}
+
+function printLabel() {
+  if(!lastQR){toast('⚠ Generate QR first!','err');return;}
+  previewLabel();
+  const {id,grade,wt,zone,stat} = lastQR;
+  const pkg    = document.getElementById('pl-pkg').value||'Unassigned';
+  const copies = parseInt(document.getElementById('pl-copies').value)||1;
+  const size   = document.getElementById('pl-size').value;
+  const sizeMap= {small:'80mm × 80mm',medium:'100mm × 100mm',large:'150mm × 100mm'};
+  const labelHTML = document.getElementById('pl-wrap'+(1||''))?.outerHTML ||
+    document.querySelector('.pl-wrap')?.outerHTML || '<p>Label</p>';
+  let rows='';
+  for(let i=0;i<copies;i++) rows+=`<div style="page-break-inside:avoid;margin:8px;display:inline-block">${labelHTML}</div>`;
+  const win=window.open('','_blank');
+  win.document.write(`<!DOCTYPE html><html><head><title>Print — ${id}</title>
+  <style>body{margin:0;background:#fff;font-family:Arial,sans-serif;}
+  @media print{.noprint{display:none;}@page{size:${sizeMap[size]};margin:4mm;}}
+  .noprint{background:#0D1B2A;color:#fff;padding:10px 18px;font-weight:700;font-size:13px;}</style>
+  </head><body>
+  <div class="noprint">🖨 ${id} | Pkg: ${pkg} | ${copies} label(s) | ${sizeMap[size]}</div>
+  <div style="padding:8px">${rows}</div>
+  <div style="text-align:center;padding:12px" class="noprint">
+    <button onclick="window.print()" style="background:#1A7A4A;color:#fff;border:none;padding:11px 28px;font-size:14px;font-weight:700;border-radius:5px;cursor:pointer;margin-right:8px">🖨 PRINT NOW</button>
+    <button onclick="window.close()" style="background:#555;color:#fff;border:none;padding:11px 20px;font-size:13px;border-radius:5px;cursor:pointer">✕ Close</button>
+  </div></body></html>`);
+  win.document.close();
+  toast('🖨 Print window opened — '+copies+' label(s)','ok');
+}
+
+// ═══════════════════════════════════════════════════
+//  STEP 2 — VIEW PASSPORT
+// ═══════════════════════════════════════════════════
+function renderPassport() {
+  if(!cur) return;
+  document.getElementById('pp-id').textContent = cur.memberID;
+  const col = SC[cur.currentStatus]||'#888';
+  document.getElementById('pp-badge').innerHTML =
+    `<span class="badge s-${cur.currentStatus.replace(/ /g,'-')}">${cur.currentStatus}</span>`;
+  document.getElementById('pp-card').style.borderLeftColor = col;
+  const fields=[
+    {icon:'📍',label:'Zone',        val:cur.zone},
+    {icon:'📐',label:'Dwg Ref',     val:cur.drawingRef},
+    {icon:'⚙️',label:'Grade',       val:cur.grade},
+    {icon:'⚖️',label:'Weight',      val:cur.weight?(cur.weight+' kg'):'—'},
+    {icon:'🎨',label:'Coating',     val:cur.coating},
+    {icon:'🗓',label:'Insp. Date',  val:cur.inspectionDate},
+    {icon:'👷',label:'Inspector',   val:cur.inspector},
+    {icon:'⚠️',label:'Damage',      val:cur.damageFlag, cls:cur.damageFlag==='YES'?'r':'g'},
+  ];
+  document.getElementById('pp-grid').innerHTML = fields.map(f=>`
+    <div class="dcell">
+      <div class="dl">${f.icon} ${f.label}</div>
+      <div class="dv ${f.cls||''}">${f.val||'—'}</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════
+//  STEP 3 — LOG CONDITION
+// ═══════════════════════════════════════════════════
+function initLC() {
+  selCond_='Good'; photoCount=0;
+  document.getElementById('lc-notes').value='';
+  document.getElementById('pthumbs').innerHTML='';
+  document.getElementById('lc-by').value = cur?.inspector||'R. Kumar';
+  document.getElementById('lc-dt').value = new Date().toLocaleString('en-GB');
+  document.getElementById('dmg-warn').classList.remove('show');
+  // Reset radios
+  document.getElementById('ro-good').className='ropt sel-g';
+  document.getElementById('ro-minor').className='ropt';
+  document.getElementById('ro-major').className='ropt';
+  document.getElementById('dot-good').className='rdot cg';
+  document.getElementById('dot-minor').className='rdot';
+  document.getElementById('dot-major').className='rdot';
+}
+
+function selCond(val, el) {
+  selCond_=val;
+  document.querySelectorAll('.ropt').forEach(o=>o.className='ropt');
+  document.getElementById('dot-good').className='rdot';
+  document.getElementById('dot-minor').className='rdot';
+  document.getElementById('dot-major').className='rdot';
+  if(val==='Good'){el.className='ropt sel-g'; document.getElementById('dot-good').className='rdot cg';}
+  else if(val==='Minor Damage'){el.className='ropt sel-m'; document.getElementById('dot-minor').className='rdot cm';}
+  else{el.className='ropt sel-r'; document.getElementById('dot-major').className='rdot cr';}
+  document.getElementById('dmg-warn').classList.toggle('show',val==='Major Damage');
+}
+
+function addPhoto() {
+  photoCount++;
+  const d=document.createElement('div'); d.className='pthumb';
+  d.textContent=['🏗','⚙️','🔩','📦'][photoCount%4];
+  document.getElementById('pthumbs').appendChild(d);
+  toast('Photo '+photoCount+' added ✓','ok');
+}
+
+function saveCond() {
+  if(!cur) return;
+  const notes = document.getElementById('lc-notes').value;
+  if(selCond_==='Major Damage') {
+    cur.currentStatus='HOLD';
+    const r=reg.find(r=>r.memberID===cur.memberID); if(r) r.currentStatus='HOLD';
+    renderPassport();
+  }
+  hlog.push({mid:cur.memberID,type:'CONDITION LOG',
+    desc:'Condition: '+selCond_+(notes?' — '+notes:''),
+    by:cur.inspector, date:todayStr(), ts:Date.now()});
+  toast('Condition logged successfully ✓','ok');
+  setTimeout(()=>go('passport'),900);
+}
+
+// ═══════════════════════════════════════════════════
+//  STEP 4 — UPDATE LOCATION
+// ═══════════════════════════════════════════════════
+function initUL() {
+  document.getElementById('ul-cur').textContent = cur?.zone||'—';
+  document.getElementById('ul-new').value='';
+  document.getElementById('ul-reason').value='';
+  document.getElementById('ul-by').value = cur?.inspector||'R. Kumar';
+  document.getElementById('ul-date').value = todayStr();
+}
+
+function saveLoc() {
+  const nz = document.getElementById('ul-new').value;
+  if(!nz){toast('⚠ Select a zone','err');return;}
+  if(nz===cur.zone){toast('⚠ Select a different zone','err');return;}
+  const old=cur.zone; cur.zone=nz;
+  const r=reg.find(r=>r.memberID===cur.memberID); if(r) r.zone=nz;
+  hlog.push({mid:cur.memberID,type:'MOVED',
+    desc:'Moved from '+old+' to '+nz,
+    by:cur.inspector, date:todayStr(), ts:Date.now()});
+  renderPassport();
+  toast('Location updated to '+nz,'ok');
+  setTimeout(()=>go('passport'),900);
+}
+
+// ═══════════════════════════════════════════════════
+//  STEP 5 — HANDOVER
+// ═══════════════════════════════════════════════════
+function initHO() {
+  hoChecked=false;
+  document.getElementById('ho-cb').className='cbbox';
+  const btn=document.getElementById('ho-btn'); btn.disabled=true; btn.style.opacity='.35'; btn.style.cursor='not-allowed';
+  document.getElementById('ho-from').value = cur?.inspector||'Ravi Kumar';
+  document.getElementById('ho-to').value='Arun Singh';
+  document.getElementById('ho-date').value = todayStr();
+  document.getElementById('ho-notes').value='';
+}
+
+function toggleCb() {
+  hoChecked=!hoChecked;
+  document.getElementById('ho-cb').className='cbbox'+(hoChecked?' on':'');
+  const btn=document.getElementById('ho-btn');
+  btn.disabled=!hoChecked; btn.style.opacity=hoChecked?'1':'.35'; btn.style.cursor=hoChecked?'pointer':'not-allowed';
+}
+
+function saveHandover() {
+  if(!hoChecked) return;
+  const from=document.getElementById('ho-from').value;
+  const to=document.getElementById('ho-to').value.trim();
+  const date=document.getElementById('ho-date').value;
+  if(!to){toast('⚠ Enter receiving party name','err');return;}
+  cur.inspector=to;
+  const r=reg.find(r=>r.memberID===cur.memberID); if(r) r.inspector=to;
+  hlog.push({mid:cur.memberID,type:'HANDOVER',
+    desc:'Handover to '+to, by:from, date, ts:Date.now()});
+  // Show success
+  document.getElementById('s-title').textContent='Handover Confirmed';
+  document.getElementById('s-sub').textContent=from+' → '+to+' · '+date;
+  document.getElementById('sovl').classList.add('show');
+  setTimeout(()=>{ document.getElementById('sovl').classList.remove('show'); renderPassport(); go('history'); },2200);
+}
+
+// ═══════════════════════════════════════════════════
+//  STEP 6 — HISTORY
+// ═══════════════════════════════════════════════════
+function renderHist() {
+  let entries = hlog.filter(e=>!cur||e.mid===cur.memberID);
+  if(histFilter_!=='ALL') entries=entries.filter(e=>e.type===histFilter_);
+  entries.sort((a,b)=>b.ts-a.ts);
+  const c=document.getElementById('tl-list');
+  if(!entries.length){c.innerHTML='<div style="text-align:center;padding:28px;color:var(--mgray);font-size:12px">No history yet</div>';return;}
+  c.innerHTML=entries.map(e=>{
+    const col=SC[e.type]||'#888';
+    return `<div class="tle">
+      <div class="tll"><div class="tldot" style="background:${col}"></div><div class="tlline"></div></div>
+      <div class="tlc">
+        <div class="tldate"><span>${e.date}</span><span class="badge s-${e.type.replace(/ /g,'-')}">${e.type}</span></div>
+        <div class="tldesc">${e.desc}</div>
+        <div class="tlby">by ${e.by}</div>
+      </div></div>`;
+  }).join('');
+}
+
+function filterHist(type,el) {
+  histFilter_=type;
+  document.querySelectorAll('#hist-chips .chip').forEach(c=>{c.className='chip chip-off';c.style.background='';c.style.color='';});
+  el.className='chip chip-on'; el.style.background=type==='ALL'?'var(--navy)':(SC[type]||'var(--navy)'); el.style.color='#fff';
+  renderHist();
+}
+
+// ═══════════════════════════════════════════════════
+//  REGISTRY
+// ═══════════════════════════════════════════════════
+function renderRegistry() {
+  const srch=(document.getElementById('reg-srch').value||'').toLowerCase();
+  let list=reg.filter(r=>{
+    const mf=regFilter==='ALL'||r.currentStatus===regFilter;
+    const ms=!srch||[r.memberID,r.grade,r.section,r.zone,r.inspector,r.currentStatus].some(v=>String(v||'').toLowerCase().includes(srch));
+    return mf&&ms;
+  });
+  const body=document.getElementById('reg-body');
+  if(!list.length){body.innerHTML=`<tr><td colspan="12" class="empty">${reg.length?'No matches':'No members yet'}</td></tr>`;return;}
+  const opts=['IN STORAGE','INSPECTED','INSTALLED','HOLD','APPROVED'];
+  body.innerHTML=list.map((r,i)=>{
+    const dmg=r.damageFlag==='YES'?`<td style="background:var(--red);color:#fff;font-weight:700">YES</td>`:`<td style="color:var(--green);font-weight:700">NO</td>`;
+    const selO=opts.map(s=>`<option value="${s}" ${s===r.currentStatus?'selected':''}>${s}</option>`).join('');
+    const idx=reg.indexOf(r);
+    return `<tr>
+      <td>${i+1}</td><td class="mid">${r.memberID}</td><td>${r.drawingRef}</td>
+      <td>${r.grade}</td><td>${r.section||'—'}</td><td>${r.weight}</td>
+      <td>${r.zone}</td><td>${r.inspector}</td><td>${r.inspectionDate}</td>
+      ${dmg}
+      <td><select onchange="updateStat(${idx},this.value)"
+        style="padding:2px 5px;border:none;border-radius:3px;font-weight:700;font-size:8.5px;color:#fff;background:${SC[r.currentStatus]||'#888'}">
+        ${selO}</select></td>
+      <td style="font-size:8.5px">${r.dateAdded||'—'}</td>
+    </tr>`;
+  }).join('');
+  // Update registry KPIs
+  document.getElementById('r-tot').textContent=reg.length;
+  document.getElementById('r-stor').textContent=reg.filter(r=>r.currentStatus==='IN STORAGE').length;
+  document.getElementById('r-insp').textContent=reg.filter(r=>r.currentStatus==='INSPECTED').length;
+  document.getElementById('r-inst').textContent=reg.filter(r=>r.currentStatus==='INSTALLED').length;
+  document.getElementById('r-hold').textContent=reg.filter(r=>r.currentStatus==='HOLD').length;
+}
+
+function updateStat(idx,s) {
+  reg[idx].currentStatus=s;
+  if(cur&&cur.memberID===reg[idx].memberID) { cur.currentStatus=s; }
+  updateKPIs(); renderRegistry();
+  toast('Status updated → '+s,'ok');
+}
+
+function filterReg(type,el) {
+  regFilter=type;
+  document.querySelectorAll('#reg-chips .chip').forEach(c=>{c.className='chip chip-off';c.style.background='';c.style.color='';});
+  el.className='chip chip-on'; el.style.background=type==='ALL'?'var(--navy)':(SC[type]||'var(--navy)'); el.style.color='#fff';
+  renderRegistry();
+}
+
+function exportCSV() {
+  if(!reg.length){toast('No data to export','err');return;}
+  const headers=['#','Member ID','Dwg Ref','Grade','Section','Weight(kg)','Coating','Zone','Inspector','Insp Date','Damage','Status','Date Added'];
+  const rows=reg.map((r,i)=>[i+1,r.memberID,r.drawingRef,r.grade,r.section||'',r.weight,r.coating,r.zone,r.inspector,r.inspectionDate,r.damageFlag,r.currentStatus,r.dateAdded||'']);
+  const csv=[headers,...rows].map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download=`SteelRegistry_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  toast('CSV exported ✓','ok');
+}
+
+// ═══════════════════════════════════════════════════
+//  INVENTORY
+// ═══════════════════════════════════════════════════
+function renderInv() {
+  const srch=(document.getElementById('inv-srch').value||'').toLowerCase();
+  let list=reg.filter(r=>{
+    const mf=invFilter_==='ALL'||r.currentStatus===invFilter_;
+    const ms=!srch||[r.memberID,r.grade,r.zone,r.inspector].some(v=>String(v||'').toLowerCase().includes(srch));
+    return mf&&ms;
+  });
+  const c=document.getElementById('inv-list');
+  document.getElementById('tb-sub').textContent = list.length+' Members';
+  if(!list.length){c.innerHTML=`<div style="text-align:center;padding:28px;color:var(--mgray);font-size:12px">${reg.length?'No matches':'No members yet'}</div>`;return;}
+  c.innerHTML=list.map(r=>{
+    const col=SC[r.currentStatus]||'#888';
+    return `<div class="ii" onclick="loadMemberObj('${r.memberID}')">
+      <div class="iibar" style="background:${col}"></div>
+      <div class="iileft">
+        <div class="iiid">${r.memberID}</div>
+        <div class="iimeta">${r.grade} · ${r.weight}kg · ${r.coating||''}</div>
+      </div>
+      <div class="iiright">
+        <span style="font-size:8.5px;font-weight:700;background:${col};color:#fff;padding:2px 8px;border-radius:10px">${r.zone}</span>
+        <span class="badge s-${r.currentStatus.replace(/ /g,'-')}">${r.currentStatus}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterInv(type,el) {
+  invFilter_=type;
+  document.querySelectorAll('#inv-chips .chip').forEach(c=>{c.className='chip chip-off';c.style.background='';c.style.color='';});
+  el.className='chip chip-on'; el.style.background=type==='ALL'?'var(--navy)':(SC[type]||'var(--navy)'); el.style.color='#fff';
+  renderInv();
+}
+
+function loadMemberObj(id) {
+  const m=reg.find(r=>r.memberID===id); if(!m) return;
+  cur={...m}; renderPassport(); go('passport');
+}
+
+// ═══════════════════════════════════════════════════
+//  DASHBOARD
+// ═══════════════════════════════════════════════════
+function refreshDash() {
+  updateKPIs();
+  const recent=[...hlog].sort((a,b)=>b.ts-a.ts).slice(0,5);
+  const rc=document.getElementById('recent');
+  if(!recent.length){rc.innerHTML='<div style="text-align:center;padding:18px;color:var(--mgray);font-size:12px">Scan a QR code or add a member to begin</div>';return;}
+  rc.innerHTML=recent.map(e=>{
+    const col=SC[e.type]||'#888';
+    return `<div style="display:flex;align-items:center;gap:9px;background:var(--white);border-radius:8px;padding:9px 12px;box-shadow:0 2px 8px rgba(0,0,0,.06)">
+      <div style="width:9px;height:9px;border-radius:50%;background:${col};flex-shrink:0"></div>
+      <div style="flex:1"><div style="font-size:11.5px;font-weight:700;color:var(--navy)">${e.mid}</div>
+      <div style="font-size:9.5px;color:var(--mgray)">${e.desc}</div></div>
+      <span class="badge s-${e.type.replace(/ /g,'-')}" style="font-size:8px">${e.type}</span>
+    </div>`;
+  }).join('');
+}
+
+function updateKPIs() {
+  const t=reg.length;
+  document.getElementById('k-total').textContent=t;
+  document.getElementById('k-stor').textContent=reg.filter(r=>r.currentStatus==='IN STORAGE').length;
+  document.getElementById('k-insp').textContent=reg.filter(r=>r.currentStatus==='INSPECTED').length;
+  document.getElementById('k-inst').textContent=reg.filter(r=>r.currentStatus==='INSTALLED').length;
+  document.getElementById('k-hold').textContent=reg.filter(r=>r.currentStatus==='HOLD').length;
+  const inst=reg.filter(r=>r.currentStatus==='INSTALLED').length;
+  const pct=t?Math.round(inst/t*100):0;
+  document.getElementById('k-pct').textContent=pct+'%';
+  document.getElementById('k-prog').style.width=pct+'%';
+}
+
+// ═══════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════
+function todayStr(){return new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
+
+function toast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='show'+(type?' '+type:'');
+  setTimeout(()=>t.className='',2700);
+}
+
+// Live clock
+function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
+setInterval(updateClock,1000); updateClock();
+
+// ── INIT ─────────────────────────────────────────
+document.getElementById('f-date').valueAsDate=new Date();
+go('dashboard');
+</script>
+</body>
+</html>
